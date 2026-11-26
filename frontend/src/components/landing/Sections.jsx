@@ -26,6 +26,7 @@ const memberBusinessExamples = [
   { name: "Amanda Chaves · Personal Trainer", logo: "/businesses/amanda-chaves-personal-trainer.jpeg", whatsapp: "85989906754" },
   { name: "Decore com Criatividade", logo: "/businesses/decore-com-criatividade.jpeg", whatsapp: "85991928371" },
   { name: "Control Z 3D", logo: "/businesses/control-z-3d.jpeg", whatsapp: "85998363348" },
+  { name: "Barbara IPhones · Assistência Técnica", logo: "/businesses/barbara-iphones.png", whatsapp: "85991216463" },
 ];
 
 const clubRidePhotos = [

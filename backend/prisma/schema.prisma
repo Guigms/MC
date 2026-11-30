@@ -12,6 +12,8 @@ model User {
   name                String         @db.VarChar(120)
   email               String         @unique @db.VarChar(254)
   passwordHash        String         @map("password_hash") @db.VarChar(255)
+  passwordResetRequired Boolean      @default(false) @map("password_reset_required")
+  passwordResetExpiresAt DateTime?   @map("password_reset_expires_at") @db.DateTime(3)
   role                String         @default("member") @db.VarChar(20)
   nickname            String         @default("") @db.VarChar(120)
   phone               String         @default("") @db.VarChar(30)

@@ -28,3 +28,5 @@ Depois de ativar, reinicie o backend. Falhas de envio serão indicadas no painel
 ## Credenciais após aprovação de cadastro
 
 Ao aprovar uma inscrição, o sistema envia para o e-mail informado o login (o próprio e-mail) e a senha provisória gerada para a nova conta. Esse envio requer as configurações SMTP acima, mas não depende de `EMAIL_NOTIFICATIONS_ENABLED`. Se o SMTP não estiver configurado ou o envio falhar, o painel informa que o e-mail não foi enviado e mantém as credenciais disponíveis para compartilhamento manual.
+
+Na tela de login, a opção **Esqueceu sua senha?** envia uma senha temporária para o e-mail cadastrado. O acesso com essa senha exige a criação de uma nova senha e a senha temporária expira em 30 minutos. Esse fluxo também requer as configurações SMTP acima e não depende de `EMAIL_NOTIFICATIONS_ENABLED`.

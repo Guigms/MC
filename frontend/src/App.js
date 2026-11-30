@@ -15,6 +15,7 @@ const Protected = ({ children, admin }) => {
   const { user } = useAuth();
   if (user === null) return <WheelLoader />;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.passwordResetRequired) return <Navigate to="/login" replace />;
   if (admin && user.role !== "admin") return <Navigate to="/membro" replace />;
   return children;
 };

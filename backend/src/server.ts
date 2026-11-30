@@ -82,10 +82,10 @@ const requireAdmin = async (
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true, active: true },
+      select: { role: true, active: true, passwordResetRequired: true },
     });
 
-    if (!user?.active || user.role !== "admin") {
+    if (!user?.active || user.passwordResetRequired || user.role !== "admin") {
       return res.status(403).json({ message: "Acesso restrito a administradores." });
     }
 
@@ -104,7 +104,7 @@ const getActiveUserId = async (authorization: string | undefined) => {
   if (!userId) return null;
 
   const user = await prisma.user.findFirst({
-    where: { id: userId, active: true },
+    where: { id: userId, active: true, passwordResetRequired: false },
     select: { id: true },
   });
   return user?.id ?? null;
@@ -248,6 +248,38 @@ const sendApplicationApprovalEmail = async (credentials: {
   }
 };
 
+const sendPasswordResetEmail = async (credentials: {
+  name: string;
+  email: string;
+  tempPassword: string;
+}): Promise<boolean> => {
+  const smtp = getSmtpConfiguration();
+  if (!smtp) return false;
+
+  const loginUrl = `${(process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, "")}/login`;
+
+  try {
+    await createSmtpTransporter(smtp).sendMail({
+      from: smtp.from,
+      to: credentials.email,
+      subject: "Redefinição da sua senha",
+      text: [
+        `Olá, ${credentials.name}!`,
+        "",
+        `Sua senha temporária é: ${credentials.tempPassword}`,
+        "Ela expira em 30 minutos. Ao entrar, você deverá criar uma nova senha.",
+        `Acesse o login: ${loginUrl}`,
+      ].join("\n"),
+      html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#242424"><h2>Redefinição de senha</h2><p>Olá, ${escapeHtml(credentials.name)}! Use a senha temporária abaixo para entrar:</p><p><strong>${escapeHtml(credentials.tempPassword)}</strong></p><p>Ela expira em 30 minutos. Após entrar, você deverá criar uma nova senha.</p><p><a href="${escapeHtml(loginUrl)}">Acessar o login</a></p></div>`,
+    });
+
+    return true;
+  } catch (error) {
+    console.error("[Email] Falha ao enviar e-mail de redefinição de senha:", error);
+    return false;
+  }
+};
+
 app.use(
   cors({
     origin: process.env.FRONTEND_URL || "http://localhost:3000",
@@ -345,6 +377,15 @@ app.post("/api/auth/login", async (req: Request, res: Response) => {
       });
     }
 
+    if (
+      user.passwordResetRequired &&
+      (!user.passwordResetExpiresAt || user.passwordResetExpiresAt <= new Date())
+    ) {
+      return res.status(401).json({
+        message: "A senha temporária expirou. Solicite uma nova redefinição.",
+      });
+    }
+
     const { passwordHash, ...userWithoutPassword } = user;
 
     return res.json({
@@ -356,6 +397,138 @@ app.post("/api/auth/login", async (req: Request, res: Response) => {
 
     return res.status(500).json({
       message: "Erro interno no servidor ao realizar login.",
+    });
+  }
+});
+
+app.post("/api/auth/password-reset/request", async (req: Request, res: Response) => {
+  const email = String(req.body.email || "").trim().toLowerCase();
+
+  if (!hasValidEmail(email)) {
+    return res.status(400).json({ message: "Informe um e-mail válido." });
+  }
+
+  const smtp = getSmtpConfiguration();
+  if (!smtp) {
+    console.error("[Email] Redefinição de senha indisponível: configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS e SMTP_FROM.");
+    return res.status(503).json({
+      message: "O envio de e-mails está indisponível no momento. Tente novamente mais tarde.",
+    });
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        active: true,
+        passwordHash: true,
+        passwordResetRequired: true,
+        passwordResetExpiresAt: true,
+      },
+    });
+
+    if (!user?.active) {
+      return res.json({
+        message: "Se o e-mail estiver cadastrado, você receberá as instruções para redefinir sua senha.",
+      });
+    }
+
+    const tempPassword = randomBytes(9).toString("base64url");
+    const temporaryPasswordHash = await bcrypt.hash(tempPassword, 12);
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: temporaryPasswordHash,
+        passwordResetRequired: true,
+        passwordResetExpiresAt: expiresAt,
+      },
+    });
+
+    const emailSent = await sendPasswordResetEmail({
+      name: user.name,
+      email: user.email,
+      tempPassword,
+    });
+
+    if (!emailSent) {
+      await prisma.user.updateMany({
+        where: { id: user.id, passwordHash: temporaryPasswordHash },
+        data: {
+          passwordHash: user.passwordHash,
+          passwordResetRequired: user.passwordResetRequired,
+          passwordResetExpiresAt: user.passwordResetExpiresAt,
+        },
+      });
+      return res.status(503).json({
+        message: "Não foi possível enviar o e-mail de redefinição. Tente novamente mais tarde.",
+      });
+    }
+
+    return res.json({
+      message: "Se o e-mail estiver cadastrado, você receberá as instruções para redefinir sua senha.",
+    });
+  } catch (error) {
+    console.error("[Auth] Erro ao solicitar redefinição de senha:", error);
+    return res.status(500).json({
+      message: "Não foi possível solicitar a redefinição de senha.",
+    });
+  }
+});
+
+app.post("/api/auth/password-reset/confirm", async (req: Request, res: Response) => {
+  const userId = getAuthenticatedUserId(req.headers.authorization);
+  const password = String(req.body.password || "");
+
+  if (!userId) {
+    return res.status(401).json({ message: "Autenticação necessária." });
+  }
+
+  if (password.length < 8) {
+    return res.status(400).json({
+      message: "A nova senha deve ter pelo menos 8 caracteres.",
+    });
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        active: true,
+        passwordResetRequired: true,
+        passwordResetExpiresAt: true,
+      },
+    });
+
+    if (!user?.active || !user.passwordResetRequired) {
+      return res.status(400).json({ message: "Não há redefinição de senha pendente." });
+    }
+
+    if (!user.passwordResetExpiresAt || user.passwordResetExpiresAt <= new Date()) {
+      return res.status(401).json({
+        message: "A senha temporária expirou. Solicite uma nova redefinição.",
+      });
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: await bcrypt.hash(password, 12),
+        passwordResetRequired: false,
+        passwordResetExpiresAt: null,
+      },
+    });
+
+    return res.json({ message: "Senha redefinida com sucesso." });
+  } catch (error) {
+    console.error("[Auth] Erro ao confirmar redefinição de senha:", error);
+    return res.status(500).json({
+      message: "Não foi possível redefinir a senha.",
     });
   }
 });
@@ -392,6 +565,7 @@ app.get("/api/auth/me", async (req: Request, res: Response) => {
         foodRestrictionDetails: true,
         active: true,
         joinedAt: true,
+        passwordResetRequired: true,
       },
     });
 

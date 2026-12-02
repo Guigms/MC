@@ -116,8 +116,15 @@ export const Leadership = () => (
           <h3 className="font-display text-2xl font-bold uppercase mt-1">Priscila Pontes</h3>
         </div>
       </motion.article>
-      <motion.article {...fade} transition={{ ...fade.transition, delay: 0.1 }} className="card-metal hoverable overflow-hidden lg:col-span-2" data-testid="leadership-directors">
-        <img src="/diretoria/diretoras.jpeg" alt="Diretoras do Biker Girls ao lado da presidente Priscila Pontes" loading="lazy" className="w-full aspect-[4/5] sm:aspect-[3/2] object-cover object-center" />
+      <motion.article {...fade} transition={{ ...fade.transition, delay: 0.1 }} className="card-metal hoverable overflow-hidden" data-testid="leadership-vice-president">
+        <img src="/diretoria/michele.jpeg" alt="Michele, vice-presidente do Biker Girls" loading="lazy" className="w-full aspect-[4/5] object-cover object-top" />
+        <div className="p-5">
+          <span className="font-mono-x text-[10px] uppercase tracking-[0.25em] text-brand">Vice-presidente</span>
+          <h3 className="font-display text-2xl font-bold uppercase mt-1">Michele</h3>
+        </div>
+      </motion.article>
+      <motion.article {...fade} transition={{ ...fade.transition, delay: 0.2 }} className="card-metal hoverable overflow-hidden" data-testid="leadership-directors">
+        <img src="/diretoria/diretoras.jpeg" alt="Diretoras do Biker Girls" loading="lazy" className="w-full aspect-[4/5] object-cover object-center" />
         <div className="p-5">
           <span className="font-mono-x text-[10px] uppercase tracking-[0.25em] text-brand">Diretoria</span>
           <h3 className="font-display text-2xl font-bold uppercase mt-1">As diretoras</h3>

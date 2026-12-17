@@ -11,6 +11,7 @@ import { toast } from "sonner";
 const fade = { initial: { opacity: 0, y: 40 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-80px" }, transition: { duration: 0.6 } };
 
 const partnerExamples = [
+  { name: "Spawn Custom", logo: "/partners/spawn-custom.png", whatsapp: "85921594336" },
   { name: "SGroup Nacional", logo: "/partners/s-group.jpeg", whatsapp: "85992772059" },
   { name: "Star Motos Car", logo: "/partners/star-motos-car.png", whatsapp: "8533937457" },
   { name: "Torquato Pneus", logo: "/partners/torquato-pneus.png", whatsapp: "85986056620" },
